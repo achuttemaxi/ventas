@@ -2077,3 +2077,52 @@
 })();
 </script>
 <!-- ============ fin IMPRIMIR + PRESUPUESTOS ============ -->
+<!-- ============ ARREGLO IMPRIMIR EN CELULAR / IPAD (10/12/2026) ============
+     Pegar al FINAL del index.html, debajo del bloque "IMPRIMIR + PRESUPUESTOS".
+     En celular y iPad la app instalada no puede abrir la ventana de impresión:
+     ahí el botón "Imprimir" abre el PDF del presupuesto para mandarlo a la impresora. -->
+<script>
+(function () {
+  function esMovil() {
+    var ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod|Android/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+  function esIOS() {
+    var ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+  function urlPdf(url) {
+    // En iPhone/iPad se abre el PDF directo (no el visor de Drive) para que "Compartir → Imprimir" imprima la hoja tal cual
+    var id = (String(url).match(/\/d\/([^\/?#]+)/) || [])[1];
+    return (id && esIOS()) ? 'https://drive.google.com/uc?export=view&id=' + id : url;
+  }
+  function aviso(txt) {
+    var d = document.createElement('div');
+    d.textContent = txt;
+    d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:99999;background:#1f2a44;color:#fff;' +
+      'padding:12px 14px;border-radius:12px;font:15px -apple-system,Arial,sans-serif;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+    document.body.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 6000);
+  }
+  document.addEventListener('click', function (ev) {
+    if (!esMovil() || !ev.target || !ev.target.closest) return;
+    var b = ev.target.closest('#btnImprimir, [data-imp]');
+    if (!b) return;
+    var url = '';
+    if (b.id === 'btnImprimir') {
+      url = (typeof COMP !== 'undefined' && COMP && COMP.presu && COMP.presu.url) || '';
+    } else {
+      var card = b.closest('.pz-card');
+      var a = card && card.querySelector('.acc a:not(.wsp)');
+      url = a ? a.href : '';
+    }
+    if (!url) return; // sin PDF: sigue con la impresión normal
+    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+    window.open(urlPdf(url), '_blank');
+    aviso(esIOS() ? 'Se abrió el PDF: tocá Compartir (cuadradito con flecha) → Imprimir'
+                  : 'Se abrió el PDF: tocá ⋮ → Compartir → Imprimir');
+  }, true);
+})();
+</script>
+<!-- ============ fin ARREGLO IMPRIMIR EN CELULAR ============ -->
+
