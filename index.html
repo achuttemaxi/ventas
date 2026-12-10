@@ -2125,4 +2125,92 @@
 })();
 </script>
 <!-- ============ fin ARREGLO IMPRIMIR EN CELULAR ============ -->
+<!-- ============ ARREGLO IMPRIMIR EN CELULAR / IPAD v3 (10/12/2026) ============
+     Pegar al FINAL del index.html, debajo de todo. No hace falta borrar el arreglo anterior:
+     este lo reemplaza solo.
+     En celular y iPad, "Imprimir" abre el menú Compartir con el PDF del presupuesto:
+     ahí elegís "Imprimir". En la computadora no cambia nada.
+     Necesita Presupuestos.gs actualizado (parte 'presupuestos|pdf|…'). -->
+<script>
+(function () {
+  var ua = navigator.userAgent || '';
+  var IOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!IOS && !/Android/i.test(ua)) return;
+  var PUEDE = false;
+  try { PUEDE = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] })); } catch (e) {}
+
+  var PDF = {}, PIDIENDO = {}, ESPERAN = {};
+
+  function idDe(url) { return (String(url || '').match(/\/d\/([^\/?#]+)/) || [])[1] || ''; }
+  function aviso(txt, seg) {
+    var v = document.getElementById('avisoImpMovil'); if (v) v.parentNode.removeChild(v);
+    var d = document.createElement('div'); d.id = 'avisoImpMovil'; d.textContent = txt;
+    d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:99999;background:#1f2a44;color:#fff;' +
+      'padding:12px 14px;border-radius:12px;font:15px -apple-system,Arial,sans-serif;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+    document.body.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, (seg || 5) * 1000);
+  }
+  function traer(id, listo) {
+    if (PDF[id]) { if (listo) listo(PDF[id]); return; }
+    if (listo) (ESPERAN[id] = ESPERAN[id] || []).push(listo);
+    if (PIDIENDO[id]) return;
+    PIDIENDO[id] = true;
+    google.script.run
+      .withSuccessHandler(function (r) {
+        PIDIENDO[id] = false;
+        if (!r || !r.base64) { ESPERAN[id] = []; aviso('No se pudo traer el PDF. Usá "Ver PDF".'); return; }
+        var bin = atob(r.base64), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        PDF[id] = new File([arr], r.nombre || 'Presupuesto.pdf', { type: 'application/pdf' });
+        var cola = ESPERAN[id] || []; ESPERAN[id] = [];
+        cola.forEach(function (f) { f(PDF[id]); });
+      })
+      .withFailureHandler(function (err) {
+        PIDIENDO[id] = false; ESPERAN[id] = [];
+        aviso('No se pudo traer el PDF (' + ((err && err.message) || err) + '). Usá "Ver PDF".', 7);
+      })
+      .getReporteDia('presupuestos|pdf|' + id);
+  }
+  function compartir(file) {
+    navigator.share({ files: [file], title: file.name }).catch(function (err) {
+      if (err && err.name === 'NotAllowedError') aviso('PDF listo: tocá "Imprimir" otra vez', 6);
+      else if (!err || err.name !== 'AbortError') aviso('No se pudo abrir Compartir. Usá "Ver PDF".');
+    });
+  }
+
+  // Botón de la venta recién cargada: el PDF se va trayendo apenas está listo, así un solo toque alcanza
+  function adelantar() {
+    var url = (typeof COMP !== 'undefined' && COMP && COMP.presu && COMP.presu.url) || '';
+    var id = idDe(url);
+    if (id && !PDF[id] && !PIDIENDO[id]) traer(id);
+  }
+
+  window.addEventListener('click', function (ev) {   // en window: corre antes que el arreglo anterior y lo deja sin efecto
+    if (!ev.target || !ev.target.closest) return;
+    var b = ev.target.closest('#btnImprimir, #lnkImprimirMovil, [data-imp], .pz-card .acc a[rel="noopener"]');
+    if (!b) return;
+    var url = '';
+    if (b.id === 'btnImprimir' || b.id === 'lnkImprimirMovil') {
+      url = (typeof COMP !== 'undefined' && COMP && COMP.presu && COMP.presu.url) || '';
+    } else {
+      var card = b.closest('.pz-card'), a = card && card.querySelector('.acc a:not(.wsp)');
+      url = a ? a.href : '';
+    }
+    var id = idDe(url);
+    if (!id) return;                       // sin PDF todavía: queda como estaba
+    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+    if (!PUEDE) { window.open(url, '_blank'); aviso('Se abrió el PDF: tocá Compartir → Imprimir', 6); return; }
+    if (PDF[id]) { compartir(PDF[id]); return; }   // ya está: abre Compartir al toque
+    aviso('Preparando el PDF…', 4);
+    traer(id, compartir);                  // si el teléfono no lo deja abrir solo, avisa "tocá otra vez"
+  }, true);
+
+  function arrancar() {
+    adelantar();
+    new MutationObserver(adelantar).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.body) arrancar(); else document.addEventListener('DOMContentLoaded', arrancar);
+})();
+</script>
+<!-- ============ fin ARREGLO IMPRIMIR EN CELULAR v3 ============ -->
 
